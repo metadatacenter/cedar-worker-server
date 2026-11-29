@@ -112,6 +112,13 @@ public class InclusionSubgraphRegenerationManager implements Managed {
     return new StartResult(true, job);
   }
 
+  /** Snapshot the retained jobs newest first, without exposing the mutable retention map. */
+  public synchronized List<JobStatus> list() {
+    var retained = new java.util.ArrayList<>(jobs.values());
+    java.util.Collections.reverse(retained);
+    return retained.stream().map(Job::toStatus).toList();
+  }
+
   public synchronized Optional<Job> find(String id) {
     return Optional.ofNullable(jobs.get(id));
   }

@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -24,6 +25,14 @@ import org.metadatacenter.util.http.CedarError;
 import org.metadatacenter.util.http.CedarResponse;
 
 import java.net.URI;
+import java.util.List;
+import java.util.Optional;
+import org.metadatacenter.cedar.worker.JobStatus;
+import org.metadatacenter.util.http.PagedQuery;
+import org.metadatacenter.util.http.PagedListResponse;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_KIND;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_LIMIT;
+import static org.metadatacenter.constant.CedarQueryParameters.QP_OFFSET;
 
 import static org.metadatacenter.constant.CedarPathParameters.PP_ID;
 
@@ -44,6 +53,50 @@ public class JobsResource extends AbstractWorkerResource {
   /** Where a caller polls one job, whether it started the job or was refused by it. */
   public static URI jobUri(String jobId) {
     return URI.create("/jobs/" + jobId);
+  }
+
+  @GET
+  @Timed
+  @Operation(summary = "List retained worker jobs", description = "Return inclusion-subgraph jobs newest first. "
+      + "The process retains at most 100 jobs and forgets them on restart. Administrators only.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "One page of jobs",
+          content = @Content(schema = @Schema(implementation = JobPage.class))),
+      @ApiResponse(responseCode = "400", description = "Invalid kind or paging parameters",
+          content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "401", description = "Unauthorized",
+          content = @Content(schema = @Schema(implementation = CedarError.class))),
+      @ApiResponse(responseCode = "403", description = "Administrators only",
+          content = @Content(schema = @Schema(implementation = CedarError.class)))
+  })
+  public Response listJobs(
+      @Parameter(description = "Optional kind: inclusion-subgraph") @QueryParam(QP_KIND) Optional<String> kind,
+      @Parameter(description = "Page size, 1 to 500; default 100") @QueryParam(QP_LIMIT) Optional<Integer> limit,
+      @Parameter(description = "Rows to skip; default 0") @QueryParam(QP_OFFSET) Optional<Integer> offset)
+      throws CedarException {
+    CedarRequestContext c = buildRequestContext();
+    AdminCommand.REGENERATE_INCLUSION_SUBGRAPH.enforce(c);
+    PagedQuery page = new PagedQuery(100, 500).limit(limit).offset(offset)
+        .queryParameters(uriInfo.getQueryParameters());
+    page.validate();
+    if (kind.isPresent() && !JobStatus.INCLUSION_SUBGRAPH.equals(kind.get())) {
+      return CedarResponse.badRequest().message("This server runs only inclusion-subgraph jobs")
+          .parameter(QP_KIND, kind.get()).build();
+    }
+    List<JobStatus> jobs = jobManager.list();
+    int start = Math.min(page.getOffset(), jobs.size());
+    int end = start + Math.min(page.getLimit(), jobs.size() - start);
+    return Response.ok(new JobPage(jobs.subList(start, end), uriInfo.getRequestUri().toString(),
+        jobs.size(), page.getLimit(), page.getOffset())).build();
+  }
+
+  public static final class JobPage extends PagedListResponse {
+    private final List<JobStatus> jobs;
+    JobPage(List<JobStatus> jobs, String url, long total, int limit, int offset) {
+      this.jobs = jobs;
+      page(url, total, limit, offset, false);
+    }
+    public List<JobStatus> getJobs() { return jobs; }
   }
 
   @GET

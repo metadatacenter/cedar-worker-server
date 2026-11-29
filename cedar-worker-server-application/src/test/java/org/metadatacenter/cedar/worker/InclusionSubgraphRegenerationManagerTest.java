@@ -27,6 +27,20 @@ class InclusionSubgraphRegenerationManagerTest {
   }
 
   @Test
+  void listingReturnsANewestFirstSnapshot() throws Exception {
+    manager = new InclusionSubgraphRegenerationManager(
+        () -> new RegenerateInclusionSubgraphTask.Outcome(0, List.of()));
+    manager.start();
+    var first = manager.submit().job();
+    awaitStatus(first, InclusionSubgraphRegenerationManager.Status.SUCCEEDED);
+    var snapshot = manager.list();
+    var second = manager.submit().job();
+    awaitStatus(second, InclusionSubgraphRegenerationManager.Status.SUCCEEDED);
+    assertEquals(List.of(second.getId(), first.getId()), manager.list().stream().map(JobStatus::jobId).toList());
+    assertEquals(List.of(first.getId()), snapshot.stream().map(JobStatus::jobId).toList());
+  }
+
+  @Test
   void rejectsAnOverlappingRegenerationAndExposesTheRunningJob() throws Exception {
     CountDownLatch started = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);

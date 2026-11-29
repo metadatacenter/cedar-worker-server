@@ -78,6 +78,24 @@ public class AdminCommandAuthorizationMatrixTest {
 
   /** Reading a job runs nothing, so an administrator may be probed here. No job answers to this one. */
   @Test
+  public void jobListingUsesTheStandardPagingEnvelopeAndValidatesItsFilters() throws Exception {
+    for (String query : java.util.List.of("limit=1", "kind=inclusion-subgraph&offset=2147483647",
+        "kind=unknown", "limit=501", "offset=-1", "page=2")) {
+      HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder()
+          .uri(URI.create("http://localhost:" + SERVER.getLocalPort() + "/jobs?" + query))
+          .header("Authorization", adminAuthHeader).GET().build(), HttpResponse.BodyHandlers.ofString());
+      boolean valid = query.startsWith("limit=1") || query.startsWith("kind=inclusion-subgraph");
+      assertEquals(valid ? 200 : 400, response.statusCode(), response.body());
+      if (valid) {
+        var body = org.metadatacenter.util.json.JsonMapper.STRICT_MAPPER.readTree(response.body());
+        assertEquals(0, body.path("jobs").size());
+        assertEquals(0, body.path("totalCount").asInt());
+        org.junit.jupiter.api.Assertions.assertTrue(body.has("request") && body.has("paging"), response.body());
+      }
+    }
+  }
+
+  @Test
   public void anAdministratorIsToldNoJobAnswersToAnUnknownIdentifier() throws Exception {
     HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder()
             .uri(URI.create("http://localhost:" + SERVER.getLocalPort() + "/jobs/" + UUID.randomUUID()))
@@ -91,6 +109,10 @@ public class AdminCommandAuthorizationMatrixTest {
   public void inclusionSubgraphCommandRefusesNonAdmins() {
     PermissionMatrix matrix = new PermissionMatrix("http://localhost:" + SERVER.getLocalPort(), actors);
     matrix.when("POST", "/command/regenerate-inclusion-subgraph")
+        .expect(ANONYMOUS, 401)
+        .expect(OWNER, 403)
+        .expect(OTHER_USER, 403);
+    matrix.when("GET", "/jobs")
         .expect(ANONYMOUS, 401)
         .expect(OWNER, 403)
         .expect(OTHER_USER, 403);
