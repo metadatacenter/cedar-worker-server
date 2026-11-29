@@ -697,15 +697,13 @@ components:
       - total
     JobPage:
       type: object
+      additionalProperties: false
+      description: "One page of the jobs a server knows, newest first."
       properties:
-        countCapped:
-          type: boolean
-          description: "Present and true when counting stopped at a ceiling, so totalCount\
-            \ is a lower bound and no last link is given"
         currentOffset:
           type: integer
           format: int64
-          description: The offset of the first item on this page
+          description: The offset of the first job on this page
         jobs:
           type: array
           items:
@@ -714,37 +712,92 @@ components:
           type: object
           additionalProperties:
             type: string
-            description: "Links to the first, previous, next and last pages, keyed\
-              \ by relation. A relation with no page is absent"
           description: "Links to the first, previous, next and last pages, keyed by\
-            \ relation. A relation with no page is absent"
+            \ relation. A relation with no page is absent."
         request:
-          $ref: "#/components/schemas/PageRequest"
+          $ref: "#/components/schemas/JobPageRequest"
         totalCount:
           type: integer
           format: int64
-          description: How many items match. A lower bound when countCapped is true
+          description: How many jobs the filter admits
+      required:
+      - currentOffset
+      - jobs
+      - paging
+      - request
+      - totalCount
+    JobPageRequest:
+      type: object
+      additionalProperties: false
+      description: "The page that was asked for, after defaults were applied"
+      properties:
+        limit:
+          type: integer
+          format: int32
+        offset:
+          type: integer
+          format: int32
+      required:
+      - limit
+      - offset
     JobStatus:
       type: object
+      additionalProperties: false
+      description: |
+        One job, in the shape every CEDAR server that runs jobs reports it in. `deadlineAt` and
+        `overdue` describe a running job and are empty otherwise. The properties after `failure`
+        belong to one kind of job each and are absent for the others.
       properties:
         command:
           type: string
+          description: The command that started the job.
+          nullable: true
         deadlineAt:
           type: string
+          format: date-time
+          description: When a running job that reports nothing more will be believed
+            to have stopped.
+          nullable: true
         failure:
           type: string
+          description: "What went wrong, when the state is FAILED, ABANDONED or INTERRUPTED."
+          nullable: true
         finishedAt:
           type: string
+          format: date-time
+          nullable: true
+        importStatus:
+          type: string
+          description: A value sets import's state under the name the caDSR ingestor
+            reads.
+          enum:
+          - NOT_YET_INITIATED
+          - IN_PROGRESS
+          - COMPLETE
+          - ERROR
         jobId:
           type: string
         kind:
           type: string
+          enum:
+          - search-index
+          - value-sets-import
+          - inclusion-subgraph
         overdue:
           type: boolean
+        progress:
+          allOf:
+          - $ref: "#/components/schemas/IndexingProgress"
+          description: How far a search index rebuild got.
         startedAt:
           type: string
+          format: date-time
+          nullable: true
         state:
           type: string
+          description: |
+            ABANDONED is a job whose claim was reset with `POST /jobs/{id}/reset`, which may still be
+            running. INTERRUPTED is a job the server did not survive.
           enum:
           - QUEUED
           - RUNNING
@@ -754,20 +807,23 @@ components:
           - INTERRUPTED
         submittedAt:
           type: string
+          format: date-time
+          description: When an inclusion-subgraph regeneration was asked for.
         unreadableArtifacts:
           type: array
+          description: |
+            The artifacts a completed inclusion-subgraph regeneration left as they were because the
+            artifact server answered something other than 200 for them. Their inclusion arcs were
+            neither refreshed nor removed. Empty when every artifact was read; null until the job
+            completes.
           items:
             type: string
-    PageRequest:
-      type: object
-      description: "The page that was asked for, after defaults were applied"
-      properties:
-        limit:
-          type: integer
-          format: int32
-        offset:
-          type: integer
-          format: int32
+          nullable: true
+      required:
+      - jobId
+      - kind
+      - overdue
+      - state
   securitySchemes:
     api_key:
       description: "Your CEDAR API key, using the format 'apiKey <yourApiKey>'"

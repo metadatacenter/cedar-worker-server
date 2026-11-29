@@ -751,15 +751,13 @@
       },
       "JobPage" : {
         "type" : "object",
+        "additionalProperties" : false,
+        "description" : "One page of the jobs a server knows, newest first.",
         "properties" : {
-          "countCapped" : {
-            "type" : "boolean",
-            "description" : "Present and true when counting stopped at a ceiling, so totalCount is a lower bound and no last link is given"
-          },
           "currentOffset" : {
             "type" : "integer",
             "format" : "int64",
-            "description" : "The offset of the first item on this page"
+            "description" : "The offset of the first job on this page"
           },
           "jobs" : {
             "type" : "array",
@@ -770,65 +768,24 @@
           "paging" : {
             "type" : "object",
             "additionalProperties" : {
-              "type" : "string",
-              "description" : "Links to the first, previous, next and last pages, keyed by relation. A relation with no page is absent"
+              "type" : "string"
             },
-            "description" : "Links to the first, previous, next and last pages, keyed by relation. A relation with no page is absent"
+            "description" : "Links to the first, previous, next and last pages, keyed by relation. A relation with no page is absent."
           },
           "request" : {
-            "$ref" : "#/components/schemas/PageRequest"
+            "$ref" : "#/components/schemas/JobPageRequest"
           },
           "totalCount" : {
             "type" : "integer",
             "format" : "int64",
-            "description" : "How many items match. A lower bound when countCapped is true"
+            "description" : "How many jobs the filter admits"
           }
-        }
+        },
+        "required" : [ "currentOffset", "jobs", "paging", "request", "totalCount" ]
       },
-      "JobStatus" : {
+      "JobPageRequest" : {
         "type" : "object",
-        "properties" : {
-          "command" : {
-            "type" : "string"
-          },
-          "deadlineAt" : {
-            "type" : "string"
-          },
-          "failure" : {
-            "type" : "string"
-          },
-          "finishedAt" : {
-            "type" : "string"
-          },
-          "jobId" : {
-            "type" : "string"
-          },
-          "kind" : {
-            "type" : "string"
-          },
-          "overdue" : {
-            "type" : "boolean"
-          },
-          "startedAt" : {
-            "type" : "string"
-          },
-          "state" : {
-            "type" : "string",
-            "enum" : [ "QUEUED", "RUNNING", "COMPLETE", "FAILED", "ABANDONED", "INTERRUPTED" ]
-          },
-          "submittedAt" : {
-            "type" : "string"
-          },
-          "unreadableArtifacts" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          }
-        }
-      },
-      "PageRequest" : {
-        "type" : "object",
+        "additionalProperties" : false,
         "description" : "The page that was asked for, after defaults were applied",
         "properties" : {
           "limit" : {
@@ -839,7 +796,81 @@
             "type" : "integer",
             "format" : "int32"
           }
-        }
+        },
+        "required" : [ "limit", "offset" ]
+      },
+      "JobStatus" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "description" : "One job, in the shape every CEDAR server that runs jobs reports it in. `deadlineAt` and\n`overdue` describe a running job and are empty otherwise. The properties after `failure`\nbelong to one kind of job each and are absent for the others.\n",
+        "properties" : {
+          "command" : {
+            "type" : "string",
+            "description" : "The command that started the job.",
+            "nullable" : true
+          },
+          "deadlineAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When a running job that reports nothing more will be believed to have stopped.",
+            "nullable" : true
+          },
+          "failure" : {
+            "type" : "string",
+            "description" : "What went wrong, when the state is FAILED, ABANDONED or INTERRUPTED.",
+            "nullable" : true
+          },
+          "finishedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "importStatus" : {
+            "type" : "string",
+            "description" : "A value sets import's state under the name the caDSR ingestor reads.",
+            "enum" : [ "NOT_YET_INITIATED", "IN_PROGRESS", "COMPLETE", "ERROR" ]
+          },
+          "jobId" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "search-index", "value-sets-import", "inclusion-subgraph" ]
+          },
+          "overdue" : {
+            "type" : "boolean"
+          },
+          "progress" : {
+            "allOf" : [ {
+              "$ref" : "#/components/schemas/IndexingProgress"
+            } ],
+            "description" : "How far a search index rebuild got."
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "nullable" : true
+          },
+          "state" : {
+            "type" : "string",
+            "description" : "ABANDONED is a job whose claim was reset with `POST /jobs/{id}/reset`, which may still be\nrunning. INTERRUPTED is a job the server did not survive.\n",
+            "enum" : [ "QUEUED", "RUNNING", "COMPLETE", "FAILED", "ABANDONED", "INTERRUPTED" ]
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When an inclusion-subgraph regeneration was asked for."
+          },
+          "unreadableArtifacts" : {
+            "type" : "array",
+            "description" : "The artifacts a completed inclusion-subgraph regeneration left as they were because the\nartifact server answered something other than 200 for them. Their inclusion arcs were\nneither refreshed nor removed. Empty when every artifact was read; null until the job\ncompletes.\n",
+            "items" : {
+              "type" : "string"
+            },
+            "nullable" : true
+          }
+        },
+        "required" : [ "jobId", "kind", "overdue", "state" ]
       }
     },
     "securitySchemes" : {

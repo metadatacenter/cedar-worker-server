@@ -61,7 +61,7 @@ public class JobsResource extends AbstractWorkerResource {
       + "The process retains at most 100 jobs and forgets them on restart. Administrators only.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "One page of jobs",
-          content = @Content(schema = @Schema(implementation = JobPage.class))),
+          content = @Content(schema = @Schema(ref = "#/components/schemas/JobPage"))),
       @ApiResponse(responseCode = "400", description = "Invalid kind or paging parameters",
           content = @Content(schema = @Schema(implementation = CedarError.class))),
       @ApiResponse(responseCode = "401", description = "Unauthorized",
