@@ -14,6 +14,45 @@ info:
   version: ${project.version}
 components:
   schemas:
+    JobPage:
+      type: object
+      description: One page of the jobs a server knows, newest first.
+      required: [jobs, request, totalCount, currentOffset, paging]
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobStatus'
+        request:
+          $ref: '#/components/schemas/JobPageRequest'
+        totalCount:
+          type: integer
+          format: int64
+          description: How many jobs the filter admits
+        currentOffset:
+          type: integer
+          format: int64
+          description: The offset of the first job on this page
+        paging:
+          type: object
+          description: >-
+            Links to the first, previous, next and last pages, keyed by relation. A relation with
+            no page is absent.
+          additionalProperties:
+            type: string
+      additionalProperties: false
+    JobPageRequest:
+      type: object
+      description: The page that was asked for, after defaults were applied
+      required: [limit, offset]
+      properties:
+        limit:
+          type: integer
+          format: int32
+        offset:
+          type: integer
+          format: int32
+      additionalProperties: false
     JobStatus:
       type: object
       description: |

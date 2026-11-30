@@ -3,7 +3,7 @@
   "info" : {
     "description" : "Better Metadata - Better Science\n\nThe worker server runs the background jobs the rest of CEDAR cannot do inside a request: work\nthat takes longer than a caller should wait, and that must survive being interrupted.\n\nIts endpoints start a job and report on one. They are restricted to administrators.\n",
     "title" : "CEDAR Worker Server API",
-    "version" : "2.9.38"
+    "version" : "2.9.39"
   },
   "paths" : {
     "/" : {
@@ -440,6 +440,83 @@
         "tags" : [ "Service diagnostics" ]
       }
     },
+    "/jobs" : {
+      "get" : {
+        "description" : "Return inclusion-subgraph jobs newest first. The process retains at most 100 jobs and forgets them on restart. Administrators only.",
+        "operationId" : "listJobs",
+        "parameters" : [ {
+          "description" : "Optional kind: inclusion-subgraph",
+          "in" : "query",
+          "name" : "kind",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Page size, 1 to 500; default 100",
+          "in" : "query",
+          "name" : "limit",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "description" : "Rows to skip; default 0",
+          "in" : "query",
+          "name" : "offset",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobPage"
+                }
+              }
+            },
+            "description" : "One page of jobs"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Invalid kind or paging parameters"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Administrators only"
+          }
+        },
+        "security" : [ {
+          "api_key" : [ ]
+        } ],
+        "summary" : "List retained worker jobs",
+        "tags" : [ "Jobs" ]
+      }
+    },
     "/jobs/{id}" : {
       "get" : {
         "description" : "Report where a regeneration job has got to. Jobs are held in memory, so an identifier from before the last restart is no longer known. Restricted to administrators.",
@@ -671,6 +748,56 @@
           }
         },
         "required" : [ "phase", "processed", "total" ]
+      },
+      "JobPage" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "description" : "One page of the jobs a server knows, newest first.",
+        "properties" : {
+          "currentOffset" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The offset of the first job on this page"
+          },
+          "jobs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/JobStatus"
+            }
+          },
+          "paging" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Links to the first, previous, next and last pages, keyed by relation. A relation with no page is absent."
+          },
+          "request" : {
+            "$ref" : "#/components/schemas/JobPageRequest"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many jobs the filter admits"
+          }
+        },
+        "required" : [ "currentOffset", "jobs", "paging", "request", "totalCount" ]
+      },
+      "JobPageRequest" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "description" : "The page that was asked for, after defaults were applied",
+        "properties" : {
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "limit", "offset" ]
       },
       "JobStatus" : {
         "type" : "object",
