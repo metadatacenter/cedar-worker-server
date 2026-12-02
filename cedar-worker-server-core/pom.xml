@@ -68,6 +68,15 @@
       <scope>test</scope>
     </dependency>
 
+    <!-- Installs the test environment baseline when the test JVM starts, so a test that builds its
+         configuration from the environment reads the fabricated test values rather than the
+         developer's profile or the CI job's environment block. -->
+    <dependency>
+      <groupId>org.metadatacenter</groupId>
+      <artifactId>cedar-test-support-library</artifactId>
+      <scope>test</scope>
+    </dependency>
+
     <!-- The executor services these processors hand messages to are concrete classes with heavy
          constructors, so the tests mock them rather than build them. -->
     <dependency>
