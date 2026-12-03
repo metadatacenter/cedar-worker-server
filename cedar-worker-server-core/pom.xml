@@ -5,7 +5,7 @@
   <parent>
     <groupId>org.metadatacenter</groupId>
     <artifactId>cedar-worker-server</artifactId>
-    <version>2.9.39</version>
+    <version>3.0.0</version>
   </parent>
 
   <groupId>org.metadatacenter</groupId>
@@ -65,6 +65,15 @@
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+
+    <!-- Installs the test environment baseline when the test JVM starts, so a test that builds its
+         configuration from the environment reads the fabricated test values rather than the
+         developer's profile or the CI job's environment block. -->
+    <dependency>
+      <groupId>org.metadatacenter</groupId>
+      <artifactId>cedar-test-support-library</artifactId>
       <scope>test</scope>
     </dependency>
 
