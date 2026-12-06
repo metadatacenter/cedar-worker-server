@@ -108,7 +108,7 @@ public class InclusionSubgraphRegenerationManager implements Managed {
     activeJob = job;
     jobs.put(job.id, job);
     trimHistory();
-    executor.submit(() -> execute(job));
+    executor.execute(() -> execute(job));
     return new StartResult(true, job);
   }
 
