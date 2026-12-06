@@ -53,7 +53,7 @@ public class HistoricalBackfillJob implements Managed {
   @Override
   public void start() {
     executor = Executors.newSingleThreadExecutor();
-    executor.submit(this::run);
+    executor.execute(this::run);
   }
 
   @Override
