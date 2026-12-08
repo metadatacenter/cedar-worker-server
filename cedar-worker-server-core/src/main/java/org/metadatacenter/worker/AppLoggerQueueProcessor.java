@@ -151,10 +151,8 @@ public class AppLoggerQueueProcessor implements Managed, QueueProcessorMonitor {
       log.warn("An application log batch of {} failed; handling its messages one at a time", messages.size(), e);
     }
     if (applied) {
-      for (String rawMessage : rawMessages) {
-        if (!appLoggerQueueService.acknowledge(rawMessage)) {
-          throw new IllegalStateException("The processed batch could not be acknowledged");
-        }
+      if (!appLoggerQueueService.acknowledgeAll(rawMessages)) {
+        throw new IllegalStateException("The processed batch could not be acknowledged");
       }
       markSuccess();
     } else {
@@ -215,11 +213,15 @@ public class AppLoggerQueueProcessor implements Managed, QueueProcessorMonitor {
   }
 
   private void deadLetter(String rawMessage, Exception cause) {
-    if (!appLoggerQueueService.deadLetter(rawMessage)) {
-      log.error("The application log message could not be moved to the dead-letter queue; "
+    switch (appLoggerQueueService.deadLetterWithinCeiling(rawMessage)) {
+      case PARKED -> log.error("The application log message was moved to "
+          + appLoggerQueueService.getDeadLetterQueueName(), cause);
+      case SHED -> log.error("The application log message was dropped, because "
+          + appLoggerQueueService.getDeadLetterQueueName() + " is at its ceiling of "
+          + appLoggerQueueService.getCeiling().maxDeadLetter() + " messages; "
+          + appLoggerQueueService.getDeadLetterShedCounterName() + " counts such drops", cause);
+      case IN_FLIGHT -> log.error("The application log message could not be moved to the dead-letter queue; "
           + "it remains in-flight for recovery", cause);
-    } else {
-      log.error("The application log message was moved to " + appLoggerQueueService.getDeadLetterQueueName(), cause);
     }
   }
 

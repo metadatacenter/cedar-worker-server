@@ -28,6 +28,7 @@ import java.util.function.BooleanSupplier;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -158,7 +159,7 @@ class QueueConsumerFailurePathsTest {
   void anAppLogBatchWhoseAcknowledgementIsRefusedIsWrittenAgain() throws Exception {
     redis = EmbeddedRedis.start();
     AppLoggerQueueService queue = spy(appLogQueue());
-    doReturn(false).doCallRealMethod().when(queue).acknowledge(anyString());
+    doReturn(false).doCallRealMethod().when(queue).acknowledgeAll(anyList());
     queue.enqueueEvent(appLog("first"));
     queue.enqueueEvent(appLog("second"));
     List<List<String>> batches = new ArrayList<>();

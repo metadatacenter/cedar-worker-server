@@ -161,7 +161,11 @@ class QueueConsumerLifecycleTest {
 
     push(consumer, "not json at all");
 
-    verify(queue, timeout(20_000)).deadLetter("not json at all");
+    if (queue instanceof AppLoggerQueueService appLogQueue) {
+      verify(appLogQueue, timeout(20_000)).deadLetterWithinCeiling("not json at all");
+    } else {
+      verify(queue, timeout(20_000)).deadLetter("not json at all");
+    }
     assertEquals(1, reader.inFlightCount(), "the message waits in the processing list for the next start");
     assertEquals(0, reader.deadLetterCount());
   }
@@ -227,7 +231,10 @@ class QueueConsumerLifecycleTest {
     config = QueueTestConfig.onPort(redis.port());
     reader = queue(consumer);
     QueueServiceWithBlockingQueue queue = spy(queue(consumer));
-    if (refuseDeadLetters) {
+    if (refuseDeadLetters && queue instanceof AppLoggerQueueService appLogQueue) {
+      // The application log dead-letters through its capped move, which reports a refusal as still in flight.
+      doReturn(AppLoggerQueueService.DeadLetterOutcome.IN_FLIGHT).when(appLogQueue).deadLetterWithinCeiling(anyString());
+    } else if (refuseDeadLetters) {
       doReturn(false).when(queue).deadLetter(anyString());
     }
     if (refuseAcknowledgements) {
