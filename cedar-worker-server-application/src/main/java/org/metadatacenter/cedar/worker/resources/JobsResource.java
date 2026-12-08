@@ -70,9 +70,15 @@ public class JobsResource extends AbstractWorkerResource {
           content = @Content(schema = @Schema(implementation = CedarError.class)))
   })
   public Response listJobs(
-      @Parameter(description = "Optional kind: inclusion-subgraph") @QueryParam(QP_KIND) Optional<String> kind,
-      @Parameter(description = "Page size, 1 to 500; default 100") @QueryParam(QP_LIMIT) Optional<Integer> limit,
-      @Parameter(description = "Rows to skip; default 0") @QueryParam(QP_OFFSET) Optional<Integer> offset)
+      @Parameter(description = "Optional kind: inclusion-subgraph",
+          schema = @Schema(allowableValues = {"inclusion-subgraph"}))
+      @QueryParam(QP_KIND) Optional<String> kind,
+      @Parameter(description = "Page size, 1 to 500; default 100",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
+      @QueryParam(QP_LIMIT) Optional<Integer> limit,
+      @Parameter(description = "Rows to skip; default 0",
+          schema = @Schema(minimum = "0", defaultValue = "0"))
+      @QueryParam(QP_OFFSET) Optional<Integer> offset)
       throws CedarException {
     CedarRequestContext c = buildRequestContext();
     AdminCommand.REGENERATE_INCLUSION_SUBGRAPH.enforce(c);

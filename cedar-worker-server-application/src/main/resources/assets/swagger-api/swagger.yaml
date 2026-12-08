@@ -306,18 +306,25 @@ paths:
         name: kind
         schema:
           type: string
+          enum:
+          - inclusion-subgraph
       - description: "Page size, 1 to 500; default 100"
         in: query
         name: limit
         schema:
           type: integer
           format: int32
+          default: 100
+          maximum: 500
+          minimum: 1
       - description: Rows to skip; default 0
         in: query
         name: offset
         schema:
           type: integer
           format: int32
+          default: 0
+          minimum: 0
       responses:
         "200":
           content:

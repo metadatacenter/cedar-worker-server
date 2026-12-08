@@ -449,7 +449,8 @@
           "in" : "query",
           "name" : "kind",
           "schema" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [ "inclusion-subgraph" ]
           }
         }, {
           "description" : "Page size, 1 to 500; default 100",
@@ -457,7 +458,10 @@
           "name" : "limit",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 100,
+            "maximum" : 500,
+            "minimum" : 1
           }
         }, {
           "description" : "Rows to skip; default 0",
@@ -465,7 +469,9 @@
           "name" : "offset",
           "schema" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
           }
         } ],
         "responses" : {
