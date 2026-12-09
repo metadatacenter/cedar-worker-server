@@ -1,5 +1,6 @@
 package org.metadatacenter.worker;
 
+import org.jspecify.annotations.Nullable;
 import io.dropwizard.lifecycle.Managed;
 import org.metadatacenter.server.queue.util.CloneInstancesQueueService;
 import org.metadatacenter.server.queue.util.RepeatedFailureLogger;
@@ -26,10 +27,10 @@ public class CloneInstancesQueueProcessor implements Managed, QueueProcessorMoni
   private final CloneInstancesExecutorService cloneInstancesExecutorService;
   private final long handlingRetryDelayMillis;
   private volatile boolean doProcessing;
-  private ExecutorService executor;
-  private Future<?> workerFuture;
-  private volatile Instant lastFailureAt;
-  private volatile Instant lastSuccessAt;
+  private @Nullable ExecutorService executor;
+  private @Nullable Future<?> workerFuture;
+  private volatile @Nullable Instant lastFailureAt;
+  private volatile @Nullable Instant lastSuccessAt;
   private final RepeatedFailureLogger consumerFailureLogger = new RepeatedFailureLogger();
 
   public CloneInstancesQueueProcessor(CloneInstancesQueueService cloneInstancesQueueService,
@@ -213,6 +214,6 @@ public class CloneInstancesQueueProcessor implements Managed, QueueProcessorMoni
 
   @Override public String getProcessorName() { return "clone-instances"; }
   @Override public boolean isRunning() { return doProcessing && workerFuture != null && !workerFuture.isDone(); }
-  @Override public Instant getLastFailureAt() { return lastFailureAt; }
-  @Override public Instant getLastSuccessAt() { return lastSuccessAt; }
+  @Override public @Nullable Instant getLastFailureAt() { return lastFailureAt; }
+  @Override public @Nullable Instant getLastSuccessAt() { return lastSuccessAt; }
 }

@@ -1,5 +1,7 @@
 package org.metadatacenter.cedar.worker;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 
 /**
@@ -9,9 +11,9 @@ import java.util.List;
  * a deadline, so {@code deadlineAt} is always empty and {@code overdue} always false.
  * {@code submittedAt} and {@code unreadableArtifacts} belong to this kind alone.
  */
-public record JobStatus(String jobId, String kind, String command, State state, String startedAt,
-                        String finishedAt, String deadlineAt, boolean overdue, String failure,
-                        String submittedAt, List<String> unreadableArtifacts) {
+public record JobStatus(String jobId, String kind, String command, State state, @Nullable String startedAt,
+                        @Nullable String finishedAt, @Nullable String deadlineAt, boolean overdue,
+                        @Nullable String failure, String submittedAt, @Nullable List<String> unreadableArtifacts) {
 
   public static final String INCLUSION_SUBGRAPH = "inclusion-subgraph";
 

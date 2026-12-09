@@ -23,6 +23,13 @@
     <tag>HEAD</tag>
   </scm>
 
+  <properties>
+    <!-- The opt-in -Pnullaway profile checks every package of the server, with JSpecify @Nullable
+         marking every value that may be absent. The microservice libraries' packages are listed too.
+         They are annotated the same way, so the server can rely on what their declarations say. -->
+    <nullaway.annotated.packages>org.metadatacenter.cedar.worker,org.metadatacenter.worker,${nullaway.microservice.libraries.packages}</nullaway.annotated.packages>
+  </properties>
+
   <modules>
     <module>cedar-worker-server-core</module>
     <module>cedar-worker-server-application</module>

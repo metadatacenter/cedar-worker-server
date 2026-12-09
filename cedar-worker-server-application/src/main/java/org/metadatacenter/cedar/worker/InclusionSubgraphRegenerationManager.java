@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.worker;
 
+import org.jspecify.annotations.Nullable;
 import io.dropwizard.lifecycle.Managed;
 import org.metadatacenter.config.CedarConfig;
 import org.metadatacenter.rest.context.CedarRequestContext;
@@ -37,10 +38,10 @@ public class InclusionSubgraphRegenerationManager implements Managed {
     private final String id;
     private final Instant submittedAt;
     private volatile Status status;
-    private volatile Instant startedAt;
-    private volatile Instant completedAt;
-    private volatile String error;
-    private volatile List<String> unreadableArtifacts;
+    private volatile @Nullable Instant startedAt;
+    private volatile @Nullable Instant completedAt;
+    private volatile @Nullable String error;
+    private volatile @Nullable List<String> unreadableArtifacts;
 
     private Job() {
       id = UUID.randomUUID().toString();
@@ -51,16 +52,16 @@ public class InclusionSubgraphRegenerationManager implements Managed {
     public String getId() { return id; }
     public Instant getSubmittedAt() { return submittedAt; }
     public Status getStatus() { return status; }
-    public Instant getStartedAt() { return startedAt; }
-    public Instant getCompletedAt() { return completedAt; }
-    public String getError() { return error; }
+    public @Nullable Instant getStartedAt() { return startedAt; }
+    public @Nullable Instant getCompletedAt() { return completedAt; }
+    public @Nullable String getError() { return error; }
 
     /**
      * The artifacts a succeeded run left as they were because the artifact server answered
      * something other than 200 for them. Their arcs are neither refreshed nor removed; a run that
      * read every artifact reports an empty list. Null until the job completes.
      */
-    public List<String> getUnreadableArtifacts() { return unreadableArtifacts; }
+    public @Nullable List<String> getUnreadableArtifacts() { return unreadableArtifacts; }
 
     /** This job in the shape every server that runs jobs reports one. */
     public JobStatus toStatus() {
@@ -76,8 +77,8 @@ public class InclusionSubgraphRegenerationManager implements Managed {
 
   private final Regeneration regeneration;
   private final Map<String, Job> jobs = new LinkedHashMap<>();
-  private ExecutorService executor;
-  private Job activeJob;
+  private @Nullable ExecutorService executor;
+  private @Nullable Job activeJob;
 
   public InclusionSubgraphRegenerationManager(CedarConfig cedarConfig, UserService userService) {
     this(() -> {
