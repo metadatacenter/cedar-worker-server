@@ -9,8 +9,6 @@ server:
     bindHost: 127.0.0.1
 logging:
   level: INFO
-  loggers:
-    org.metadatacenter: DEBUG
   appenders:
     - type: console
       threshold: ALL
