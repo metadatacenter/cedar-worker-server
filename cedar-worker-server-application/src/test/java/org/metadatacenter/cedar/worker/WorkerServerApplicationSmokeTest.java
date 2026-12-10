@@ -19,9 +19,9 @@ import java.util.Map;
 
 /**
  * Boots the real application through Dropwizard test support. The worker server resolves the
- * admin user and opens graph sessions at startup, so an in-process Neo4j is seeded before the
- * test support runs; MySQL and Redis are still expected, as in the development environment. Beyond
- * configuration rot, this catches startup regressions in the permission and queue executor
+ * admin user and opens graph and log-store sessions at startup, so in-process MariaDB and Neo4j
+ * instances are started and seeded before the test support runs, while Redis points at a dead port.
+ * Beyond configuration rot, this catches startup regressions in the permission and queue executor
  * wiring - the kind that previously surfaced only as a NullPointerException at boot.
  */
 @Tag("integration")
