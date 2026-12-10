@@ -149,8 +149,8 @@ class PermissionQueueProcessorTest {
   }
 
   /**
-   * The defect this covers: BLPOP takes the event off the queue before handling it, so an event the
-   * consumer could not apply used to be logged and forgotten, leaving the search index's
+   * The defect this covers: BLPOP used to take the event off the queue before handling it, so an
+   * event the consumer could not apply was logged and forgotten, leaving the search index's
    * permissions silently out of step with the graph. It has to survive somewhere.
    */
   @Test

@@ -1,5 +1,6 @@
 package org.metadatacenter.worker;
 
+import org.jspecify.annotations.Nullable;
 import io.dropwizard.lifecycle.Managed;
 import org.metadatacenter.server.logging.AppLogNotRetryableException;
 import org.metadatacenter.server.logging.AppLoggerExecutorService;
@@ -28,10 +29,10 @@ public class AppLoggerQueueProcessor implements Managed, QueueProcessorMonitor {
   private final long handlingRetryDelayMillis;
   private final long consumerRetryDelayMillis;
   private volatile boolean doProcessing;
-  private ExecutorService executor;
-  private Future<?> workerFuture;
-  private volatile Instant lastFailureAt;
-  private volatile Instant lastSuccessAt;
+  private @Nullable ExecutorService executor;
+  private @Nullable Future<?> workerFuture;
+  private volatile @Nullable Instant lastFailureAt;
+  private volatile @Nullable Instant lastSuccessAt;
   private final RepeatedFailureLogger consumerFailureLogger = new RepeatedFailureLogger();
 
   public AppLoggerQueueProcessor(AppLoggerQueueService appLoggerQueueService,
@@ -230,6 +231,6 @@ public class AppLoggerQueueProcessor implements Managed, QueueProcessorMonitor {
 
   @Override public String getProcessorName() { return "app-log"; }
   @Override public boolean isRunning() { return doProcessing && workerFuture != null && !workerFuture.isDone(); }
-  @Override public Instant getLastFailureAt() { return lastFailureAt; }
-  @Override public Instant getLastSuccessAt() { return lastSuccessAt; }
+  @Override public @Nullable Instant getLastFailureAt() { return lastFailureAt; }
+  @Override public @Nullable Instant getLastSuccessAt() { return lastSuccessAt; }
 }

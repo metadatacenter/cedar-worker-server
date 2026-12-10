@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.worker;
 
+import org.jspecify.annotations.Nullable;
 import io.dropwizard.hibernate.UnitOfWorkAwareProxyFactory;
 import io.dropwizard.core.setup.Bootstrap;
 import io.dropwizard.core.setup.Environment;
@@ -49,16 +50,17 @@ import java.util.Map;
 
 public class WorkerServerApplication extends CedarMicroserviceApplication<WorkerServerConfiguration> {
 
-  private CedarHibernateBundle<WorkerServerConfiguration> hibernate;
-  private ApplicationRequestLogDAO requestLogDAO;
-  private ApplicationCypherLogDAO cypherLogDAO;
-  private static LogAggregationService logAggregationService;
-  private static PermissionQueueService permissionQueueService;
-  private static SearchPermissionExecutorService searchPermissionExecutorService;
-  private static CloneInstancesQueueService cloneInstancesQueueService;
-  private static CloneInstancesExecutorService cloneInstancesExecutorService;
-  private static AppLoggerExecutorService appLoggerExecutorService;
-  private static InclusionSubgraphRegenerationManager inclusionSubgraphRegenerationManager;
+  // Built in initializeWithBootstrap and initializeApp, which Dropwizard runs before runApp reads them.
+  private @Nullable CedarHibernateBundle<WorkerServerConfiguration> hibernate;
+  private @Nullable ApplicationRequestLogDAO requestLogDAO;
+  private @Nullable ApplicationCypherLogDAO cypherLogDAO;
+  private static @Nullable LogAggregationService logAggregationService;
+  private static @Nullable PermissionQueueService permissionQueueService;
+  private static @Nullable SearchPermissionExecutorService searchPermissionExecutorService;
+  private static @Nullable CloneInstancesQueueService cloneInstancesQueueService;
+  private static @Nullable CloneInstancesExecutorService cloneInstancesExecutorService;
+  private static @Nullable AppLoggerExecutorService appLoggerExecutorService;
+  private static @Nullable InclusionSubgraphRegenerationManager inclusionSubgraphRegenerationManager;
 
   public static void main(String[] args) throws Exception {
     new WorkerServerApplication().run(args);
@@ -88,8 +90,18 @@ public class WorkerServerApplication extends CedarMicroserviceApplication<Worker
     bootstrap.addBundle(hibernate);
   }
 
+  /** A service an earlier initialization step builds, or a failure naming the step that did not run. */
+  private static <T> T built(@Nullable T service, String name, String step) {
+    if (service == null) {
+      throw new IllegalStateException("The worker's " + name + " is built in " + step + ", which runs first");
+    }
+    return service;
+  }
+
   @Override
   public void initializeApp() {
+    CedarHibernateBundle<WorkerServerConfiguration> hibernate =
+        built(this.hibernate, "Hibernate bundle", "initializeWithBootstrap");
 
     requestLogDAO = new ApplicationRequestLogDAO(hibernate.getSessionFactory());
     cypherLogDAO = new ApplicationCypherLogDAO(hibernate.getSessionFactory());
@@ -129,6 +141,21 @@ public class WorkerServerApplication extends CedarMicroserviceApplication<Worker
 
   @Override
   public void runApp(WorkerServerConfiguration configuration, Environment environment) {
+    String step = "initializeApp";
+    InclusionSubgraphRegenerationManager inclusionSubgraphRegenerationManager = built(
+        WorkerServerApplication.inclusionSubgraphRegenerationManager, "inclusion-subgraph job manager", step);
+    PermissionQueueService permissionQueueService =
+        built(WorkerServerApplication.permissionQueueService, "permission queue", step);
+    SearchPermissionExecutorService searchPermissionExecutorService =
+        built(WorkerServerApplication.searchPermissionExecutorService, "search permission executor", step);
+    CloneInstancesQueueService cloneInstancesQueueService =
+        built(WorkerServerApplication.cloneInstancesQueueService, "clone-instances queue", step);
+    CloneInstancesExecutorService cloneInstancesExecutorService =
+        built(WorkerServerApplication.cloneInstancesExecutorService, "clone-instances executor", step);
+    AppLoggerExecutorService appLoggerExecutorService =
+        built(WorkerServerApplication.appLoggerExecutorService, "application log executor", step);
+    LogAggregationService logAggregationService =
+        built(WorkerServerApplication.logAggregationService, "log aggregation service", step);
 
     final CedarMicroserviceIndexResource index =
         new CedarMicroserviceIndexResource(cedarConfig, getServerName());

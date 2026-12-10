@@ -1,5 +1,6 @@
 package org.metadatacenter.worker;
 
+import org.jspecify.annotations.Nullable;
 import org.metadatacenter.config.environment.CedarEnvironmentVariable;
 import io.dropwizard.lifecycle.Managed;
 import org.metadatacenter.server.logging.agg.LogAggregationService;
@@ -38,7 +39,7 @@ public class LogPruneJob implements Managed {
   private final long idleMs;
 
   private volatile boolean running = true;
-  private ExecutorService executor;
+  private @Nullable ExecutorService executor;
 
   public LogPruneJob(LogAggregationService service) {
     this.service = service;
@@ -70,8 +71,12 @@ public class LogPruneJob implements Managed {
    * makes no further call, so a test can count the calls it made.
    */
   boolean awaitEnd(Duration timeout) throws InterruptedException {
-    executor.shutdown();
-    return executor.awaitTermination(timeout.toMillis(), TimeUnit.MILLISECONDS);
+    ExecutorService started = executor;
+    if (started == null) {
+      throw new IllegalStateException("The job has not been started");
+    }
+    started.shutdown();
+    return started.awaitTermination(timeout.toMillis(), TimeUnit.MILLISECONDS);
   }
 
   private void run() {

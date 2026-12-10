@@ -1,5 +1,6 @@
 package org.metadatacenter.worker;
 
+import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 
 public interface QueueProcessorMonitor {
@@ -8,7 +9,7 @@ public interface QueueProcessorMonitor {
 
   boolean isRunning();
 
-  Instant getLastFailureAt();
+  @Nullable Instant getLastFailureAt();
 
-  Instant getLastSuccessAt();
+  @Nullable Instant getLastSuccessAt();
 }

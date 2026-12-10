@@ -76,7 +76,6 @@ public class AdminCommandAuthorizationMatrixTest {
     SERVER.after();
   }
 
-  /** Reading a job runs nothing, so an administrator may be probed here. No job answers to this one. */
   @Test
   public void jobListingUsesTheStandardPagingEnvelopeAndValidatesItsFilters() throws Exception {
     for (String query : java.util.List.of("limit=1", "kind=inclusion-subgraph&offset=2147483647",
@@ -95,6 +94,7 @@ public class AdminCommandAuthorizationMatrixTest {
     }
   }
 
+  /** Reading a job runs nothing, so an administrator may be probed here. No job answers to this one. */
   @Test
   public void anAdministratorIsToldNoJobAnswersToAnUnknownIdentifier() throws Exception {
     HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder()
