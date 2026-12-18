@@ -67,4 +67,19 @@ public class WorkerServerApplicationSmokeTest {
     Assertions.assertTrue(response.body().contains("name"), response.body());
   }
 
+  @Test
+  public void forwardedHttpsOriginIsPreservedOnIndexLinks() throws Exception {
+    HttpRequest request = HttpRequest.newBuilder()
+        .uri(URI.create("http://localhost:" + SERVER.getLocalPort() + "/"))
+        .header("X-Forwarded-Proto", "https")
+        .header("X-Forwarded-Host", "worker.example.org")
+        .header("X-Forwarded-Port", "443")
+        .GET()
+        .build();
+    HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    Assertions.assertEquals(200, response.statusCode(), response.body());
+    Assertions.assertTrue(response.body().contains("https://worker.example.org/"), response.body());
+    Assertions.assertFalse(response.body().contains("http://worker.example.org/"), response.body());
+  }
+
 }
