@@ -537,7 +537,7 @@ components:
           - categoryCanNotBeDeleted
           - rootCategoryCanNotBeDeleted
           - unableToAttachCategory
-          - categoryHierarchyConflict
+          - categoryAlreadyAttached
           - unableToDetachCategory
           - noCategoriesWereAttached
           - malformedJsonRequestBody
