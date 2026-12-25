@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -60,9 +61,9 @@ public class PermissionQueueProcessor implements Managed, QueueProcessorMonitor 
   private static final int RETRY_DELAY_SECONDS = 10;
   private static final int MAX_HANDLING_ATTEMPTS = 3;
   // Kept short on purpose. The queue is drained by a single thread, so every second spent retrying
-  // one event is a second the events behind it wait. A retry is here to absorb a brief blip; an
-  // outage that outlasts it belongs in the dead-letter queue, to be replayed once the cause is
-  // fixed, rather than holding up the estate's permission updates
+  // one event is a second the events behind it wait. The attempts count only while the graph and the
+  // search index answer. During an outage no event behind this one could be applied either, so the
+  // consumer waits for the outage to end instead of parking the whole queue one event at a time
   private static final int HANDLING_RETRY_DELAY_MILLIS = 1000;
 
   private void digestMessages() {
@@ -126,16 +127,7 @@ public class PermissionQueueProcessor implements Managed, QueueProcessorMonitor 
         if (events.size() == 1) {
           handleWithRetries(events.get(0), validMessages.get(0));
         } else if (!events.isEmpty()) {
-          boolean applied = false;
-          try {
-            searchPermissionExecutorService.handleEvents(events);
-            applied = true;
-          } catch (Exception failure) {
-            markFailure();
-            // Isolate a poison event instead of dead-lettering unrelated members of its batch.
-            log.warn("Permission batch failed; retrying its events individually", failure);
-          }
-          if (applied) {
+          if (applyBatch(events)) {
             for (String raw : validMessages) {
               if (!permissionQueueService.acknowledge(raw)) {
                 throw new IllegalStateException("The projected batch could not be acknowledged");
@@ -143,6 +135,7 @@ public class PermissionQueueProcessor implements Managed, QueueProcessorMonitor 
             }
             markSuccess();
           } else {
+            // Isolate a poison event instead of dead-lettering unrelated members of its batch.
             for (int i = 0; i < events.size() && doProcessing; i++) {
               handleWithRetries(events.get(i), validMessages.get(i));
             }
@@ -157,15 +150,13 @@ public class PermissionQueueProcessor implements Managed, QueueProcessorMonitor 
    * Applies an event, retrying a failure before giving up on it.
    * <p>
    * The message is already claimed into the processing list by the time it is handled. Most
-   * failures are an unreachable Neo4j or OpenSearch, which a retry moments later clears; what a
-   * retry cannot clear goes to the dead-letter queue, where it stays visible and replayable rather
-   * than leaving search permissions stale.
+   * failures are an unreachable Neo4j or OpenSearch, which this waits out. What still fails once both
+   * answer goes to the dead-letter queue, where it stays visible and replayable rather than leaving
+   * search permissions stale.
    */
   private void handleWithRetries(SearchPermissionQueueEvent event, String rawMessage) {
-    for (int attempt = 1; attempt <= MAX_HANDLING_ATTEMPTS; attempt++) {
-      if (!doProcessing) {
-        return;
-      }
+    int attempt = 1;
+    while (doProcessing) {
       try {
         searchPermissionExecutorService.handleEvent(event);
         if (!permissionQueueService.acknowledge(rawMessage)) {
@@ -175,6 +166,13 @@ public class PermissionQueueProcessor implements Managed, QueueProcessorMonitor 
         return;
       } catch (Exception e) {
         markFailure();
+        if (waitedOutAnOutage()) {
+          attempt = 1;
+          continue;
+        }
+        if (!doProcessing) {
+          return;
+        }
         if (attempt == MAX_HANDLING_ATTEMPTS) {
           log.error("There was an error while handling the message. Giving up after "
               + MAX_HANDLING_ATTEMPTS + " attempts.", e);
@@ -186,8 +184,49 @@ public class PermissionQueueProcessor implements Managed, QueueProcessorMonitor 
         if (!sleepBeforeRetry()) {
           return;
         }
+        attempt++;
       }
     }
+  }
+
+  /** Applies a batch as one, however long the stores take to answer, and says whether it was applied. */
+  private boolean applyBatch(List<SearchPermissionQueueEvent> events) {
+    while (doProcessing) {
+      try {
+        searchPermissionExecutorService.handleEvents(events);
+        return true;
+      } catch (Exception failure) {
+        markFailure();
+        if (!waitedOutAnOutage()) {
+          log.warn("Permission batch failed; retrying its events individually", failure);
+          return false;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Holds the queue while the graph or the search index does not answer. A message held when the worker
+   * stops stays in the processing list, and the next worker recovers it.
+   *
+   * @return whether there was an outage, so that the failure it caused is not held against the event
+   */
+  private boolean waitedOutAnOutage() {
+    Optional<Exception> outage = searchPermissionExecutorService.outage();
+    if (outage.isEmpty()) {
+      return false;
+    }
+    log.warn("The graph or the search index does not answer. Search permission changes wait in the queue until"
+        + " it does.", outage.get());
+    while (doProcessing && outage.isPresent() && sleepBeforeRetry()) {
+      outage = searchPermissionExecutorService.outage();
+    }
+    if (outage.isEmpty()) {
+      log.info("The graph and the search index answer again. Applying the search permission changes that waited.");
+    }
+    // An interrupt is a request to stop, and the message is left for the next worker.
+    return doProcessing && !Thread.currentThread().isInterrupted();
   }
 
   /**

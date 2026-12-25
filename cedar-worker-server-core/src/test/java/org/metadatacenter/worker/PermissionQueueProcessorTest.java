@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.metadatacenter.config.CacheServerPersistent;
+import org.metadatacenter.exception.CedarProcessingException;
 import org.metadatacenter.server.queue.util.EmbeddedRedis;
 import org.metadatacenter.server.queue.util.PermissionQueueService;
 import org.metadatacenter.server.queue.util.QueueTestConfig;
@@ -13,6 +14,7 @@ import org.metadatacenter.server.search.SearchPermissionQueueEventType;
 import org.metadatacenter.server.search.permission.SearchPermissionExecutorService;
 import org.mockito.ArgumentCaptor;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,6 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * The search-permission consumer, driven end to end against a real Redis.
@@ -175,6 +178,143 @@ class PermissionQueueProcessorTest {
       String parked = jedis.lrange(queueService.getDeadLetterQueueName(), 0, -1).get(0);
       assertTrue(parked.contains("artifact-1"), "the parked payload should be the original message");
     }
+  }
+
+  /**
+   * During an outage nothing can be applied, so giving up on one event would only move on to the next and park the
+   * whole queue. The events are held instead, for longer than the attempts last, and applied once the stores answer.
+   */
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(ints = {1, 3})
+  void anOutageLongerThanTheAttemptsHoldsTheEventsAndAppliesThem(int events) throws Exception {
+    SearchPermissionExecutorService executor = mock(SearchPermissionExecutorService.class);
+    var down = new java.util.concurrent.atomic.AtomicBoolean(true);
+    var probes = new java.util.concurrent.CountDownLatch(20);
+    var applied = java.util.concurrent.ConcurrentHashMap.<String>newKeySet();
+    var outage = new CedarProcessingException("OpenSearch is unavailable");
+    when(executor.outage()).thenAnswer(call -> {
+      probes.countDown();
+      return down.get() ? Optional.of(outage) : Optional.empty();
+    });
+    org.mockito.Mockito.doAnswer(call -> {
+      if (down.get()) throw outage;
+      applied.add(((SearchPermissionQueueEvent) call.getArgument(0)).getId());
+      return null;
+    }).when(executor).handleEvent(any());
+    org.mockito.Mockito.doAnswer(call -> {
+      if (down.get()) throw outage;
+      ((List<SearchPermissionQueueEvent>) call.getArgument(0)).forEach(e -> applied.add(e.getId()));
+      return null;
+    }).when(executor).handleEvents(any());
+    enqueueThenStart(executor, events);
+
+    assertTrue(probes.await(20, java.util.concurrent.TimeUnit.SECONDS), "the consumer should keep asking");
+    assertEquals(0, queueService.deadLetterCount(), "an outage is no reason to park an event");
+    assertEquals(events, queueService.inFlightCount(), "the events stay claimed, so a restart recovers them");
+    assertTrue(processor.isRunning());
+    assertTrue(processor.getLastFailureAt() != null && (processor.getLastSuccessAt() == null
+        || processor.getLastFailureAt().isAfter(processor.getLastSuccessAt())), "the health check reports the outage");
+
+    down.set(false);
+    awaitNothingInFlight();
+    assertEquals(events, applied.size());
+    assertEquals(0, queueService.deadLetterCount());
+  }
+
+  /** Attempts spent before an outage are not held against the event after it, and a poison event is still parked. */
+  @Test
+  void anEventThatStillFailsAfterAnOutageIsParked() throws Exception {
+    SearchPermissionExecutorService executor = mock(SearchPermissionExecutorService.class);
+    var outage = new CedarProcessingException("OpenSearch is unavailable");
+    doThrow(new RuntimeException("this event cannot be applied")).when(executor).handleEvent(any());
+    // Two failed attempts with the stores answering, then an outage of three probes, then they answer for good.
+    when(executor.outage()).thenReturn(Optional.empty(), Optional.empty(), Optional.of(outage), Optional.of(outage),
+        Optional.of(outage), Optional.empty());
+    enqueueThenStart(executor, 1);
+
+    // Two before the outage, the one that met it, and a full three afterwards.
+    verify(executor, timeout(20_000).times(6)).handleEvent(any());
+    awaitNothingInFlight();
+    assertEquals(1, queueService.deadLetterCount());
+  }
+
+  /** A stop during an outage must neither wait for the stores nor park what the consumer holds. */
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(ints = {1, 3})
+  @Timeout(30)
+  void stoppingDuringAnOutageLeavesTheEventsForTheNextWorker(int events) throws Exception {
+    SearchPermissionExecutorService executor = mock(SearchPermissionExecutorService.class);
+    var holding = new java.util.concurrent.CountDownLatch(3);
+    var outage = new CedarProcessingException("OpenSearch is unavailable");
+    when(executor.outage()).thenAnswer(call -> {
+      holding.countDown();
+      return Optional.of(outage);
+    });
+    doThrow(outage).when(executor).handleEvent(any());
+    doThrow(outage).when(executor).handleEvents(any());
+    enqueueThenStart(executor, events);
+    assertTrue(holding.await(20, java.util.concurrent.TimeUnit.SECONDS));
+
+    processor.stop();
+    processor = null;
+
+    var recovered = new PermissionQueueService(QueueTestConfig.onPort(redis.port()));
+    try {
+      assertEquals(0, recovered.deadLetterCount());
+      recovered.initializeBlockingQueue();
+      assertEquals(events, recovered.messageCount());
+      assertEquals(0, recovered.inFlightCount());
+    } finally {
+      recovered.close();
+    }
+  }
+
+  /** The last attempt meets an outage and the worker stops: the event has not failed for good, so it is not parked. */
+  @Test
+  @Timeout(30)
+  void stoppingDuringAnOutageOnTheLastAttemptParksNothing() throws Exception {
+    SearchPermissionExecutorService executor = mock(SearchPermissionExecutorService.class);
+    var holding = new java.util.concurrent.CountDownLatch(5);
+    var asked = new java.util.concurrent.atomic.AtomicInteger();
+    when(executor.outage()).thenAnswer(call -> {
+      holding.countDown();
+      return asked.incrementAndGet() <= 2 ? Optional.empty()
+          : Optional.of(new CedarProcessingException("OpenSearch is unavailable"));
+    });
+    doThrow(new RuntimeException("indexing blew up")).when(executor).handleEvent(any());
+    enqueueThenStart(executor, 1);
+    assertTrue(holding.await(20, java.util.concurrent.TimeUnit.SECONDS));
+
+    processor.stop();
+    processor = null;
+
+    var recovered = new PermissionQueueService(QueueTestConfig.onPort(redis.port()));
+    try {
+      recovered.initializeBlockingQueue();
+      assertEquals(0, recovered.deadLetterCount());
+      assertEquals(1, recovered.messageCount());
+    } finally {
+      recovered.close();
+    }
+  }
+
+  /** Queues the events before the consumer starts, so that more than one is claimed as a batch. */
+  private void enqueueThenStart(SearchPermissionExecutorService executor, int events) throws Exception {
+    redis = EmbeddedRedis.start();
+    queueService = new PermissionQueueService(QueueTestConfig.onPort(redis.port()));
+    for (int i = 0; i < events; i++) {
+      queueService.enqueueEvent(event("artifact-" + i));
+    }
+    processor = new PermissionQueueProcessor(queueService, executor, TEST_RETRY_DELAY_MILLIS);
+    processor.start();
+  }
+
+  private void awaitNothingInFlight() throws InterruptedException {
+    long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(20);
+    while ((queueService.inFlightCount() != 0 || queueService.messageCount() != 0) && System.nanoTime() < deadline) {
+      Thread.sleep(10);
+    }
+    assertEquals(0, queueService.inFlightCount());
   }
 
   /**
