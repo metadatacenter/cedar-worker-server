@@ -69,7 +69,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [search-index, value-sets-import, inclusion-subgraph]
+          enum: [search-index, inclusion-subgraph]
         command:
           type: string
           nullable: true
@@ -103,10 +103,6 @@ components:
           allOf:
             - $ref: '#/components/schemas/IndexingProgress'
           description: How far a search index rebuild got.
-        importStatus:
-          type: string
-          enum: [NOT_YET_INITIATED, IN_PROGRESS, COMPLETE, ERROR]
-          description: A value sets import's state under the name the caDSR ingestor reads.
         submittedAt:
           type: string
           format: date-time
@@ -136,7 +132,7 @@ components:
       properties:
         phase:
           type: string
-          enum: [PENDING, LOADING_VALUE_SETS, ENUMERATING, COMPARING, INDEXING, VERIFYING, PROMOTING, DONE]
+          enum: [PENDING, ENUMERATING, COMPARING, INDEXING, VERIFYING, PROMOTING, DONE]
         phaseDescription:
           type: string
           description: The phase in words, so a client need not keep its own table of these names.

@@ -696,7 +696,7 @@
           },
           "phase" : {
             "type" : "string",
-            "enum" : [ "PENDING", "LOADING_VALUE_SETS", "ENUMERATING", "COMPARING", "INDEXING", "VERIFYING", "PROMOTING", "DONE" ]
+            "enum" : [ "PENDING", "ENUMERATING", "COMPARING", "INDEXING", "VERIFYING", "PROMOTING", "DONE" ]
           },
           "phaseDescription" : {
             "type" : "string",
@@ -821,17 +821,12 @@
             "format" : "date-time",
             "nullable" : true
           },
-          "importStatus" : {
-            "type" : "string",
-            "description" : "A value sets import's state under the name the caDSR ingestor reads.",
-            "enum" : [ "NOT_YET_INITIATED", "IN_PROGRESS", "COMPLETE", "ERROR" ]
-          },
           "jobId" : {
             "type" : "string"
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "search-index", "value-sets-import", "inclusion-subgraph" ]
+            "enum" : [ "search-index", "inclusion-subgraph" ]
           },
           "overdue" : {
             "type" : "boolean"
