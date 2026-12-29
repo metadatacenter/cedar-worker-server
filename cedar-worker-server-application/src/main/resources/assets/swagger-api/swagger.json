@@ -3,7 +3,7 @@
   "info" : {
     "description" : "Better Metadata - Better Science\n\nThe worker server runs the background jobs the rest of CEDAR cannot do inside a request: work\nthat takes longer than a caller should wait, and that must survive being interrupted.\n\nIts endpoints start a job and report on one. They are restricted to administrators.\n",
     "title" : "CEDAR Worker Server API",
-    "version" : "3.0.13"
+    "version" : "3.0.14"
   },
   "paths" : {
     "/" : {
@@ -696,7 +696,7 @@
           },
           "phase" : {
             "type" : "string",
-            "enum" : [ "PENDING", "LOADING_VALUE_SETS", "ENUMERATING", "COMPARING", "INDEXING", "VERIFYING", "PROMOTING", "DONE" ]
+            "enum" : [ "PENDING", "ENUMERATING", "COMPARING", "INDEXING", "VERIFYING", "PROMOTING", "DONE" ]
           },
           "phaseDescription" : {
             "type" : "string",
@@ -821,17 +821,12 @@
             "format" : "date-time",
             "nullable" : true
           },
-          "importStatus" : {
-            "type" : "string",
-            "description" : "A value sets import's state under the name the caDSR ingestor reads.",
-            "enum" : [ "NOT_YET_INITIATED", "IN_PROGRESS", "COMPLETE", "ERROR" ]
-          },
           "jobId" : {
             "type" : "string"
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "search-index", "value-sets-import", "inclusion-subgraph" ]
+            "enum" : [ "search-index", "inclusion-subgraph" ]
           },
           "overdue" : {
             "type" : "boolean"
