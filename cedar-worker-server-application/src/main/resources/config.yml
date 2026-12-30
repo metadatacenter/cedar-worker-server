@@ -13,14 +13,16 @@ server:
       - type: file
         currentLogFilename: ${CEDAR_HOME}/log/cedar-worker-server/access.log
         archive: true
-        archivedLogFilenamePattern: ${CEDAR_HOME}/log/cedar-worker-server/access-%d.log
+        archivedLogFilenamePattern: ${CEDAR_HOME}/log/cedar-worker-server/access-%d.%i.log.gz
         archivedFileCount: 30
+        maxFileSize: 100MiB
+        totalSizeCap: 2GiB
         timeZone: UTC
         logFormat: '%h %l %u [%t] "%r" %s %b "%i{Referer}" "%i{User-Agent}" %D'
 logging:
   level: INFO
   loggers:
-    org.metadatacenter: DEBUG
+    org.metadatacenter: "${CEDAR_LOG_LEVEL:-INFO}"
     org.metadatacenter.server.neo4j.proxy.AbstractNeo4JProxy: INFO
     org.metadatacenter.server.search.elasticsearch: INFO
     org.metadatacenter.server.search.permission: INFO
@@ -33,6 +35,8 @@ logging:
       currentLogFilename: ${CEDAR_HOME}/log/cedar-worker-server/dropwizard.log
       threshold: ALL
       archive: true
-      archivedLogFilenamePattern: ${CEDAR_HOME}/log/cedar-worker-server/dropwizard-%d.log
-      archivedFileCount: 5
+      archivedLogFilenamePattern: ${CEDAR_HOME}/log/cedar-worker-server/dropwizard-%d.%i.log.gz
+      archivedFileCount: 30
+      maxFileSize: 100MiB
+      totalSizeCap: 2GiB
       timeZone: UTC
