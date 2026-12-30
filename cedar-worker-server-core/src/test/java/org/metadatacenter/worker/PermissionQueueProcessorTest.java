@@ -447,6 +447,7 @@ class PermissionQueueProcessorTest {
     assertEquals(0, queueService.inFlightCount());
     assertEquals(1, queueService.deadLetterCount());
     verify(executor, times(3)).handleEvent(argThat(e -> "poison".equals(e.getId())));
+    verify(executor).quarantineOutboxEntry(argThat(e -> "poison".equals(e.getId())), argThat(r -> r.contains("poison failed")));
   }
 
 }

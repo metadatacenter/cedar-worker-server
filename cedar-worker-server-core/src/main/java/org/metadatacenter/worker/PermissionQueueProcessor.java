@@ -120,7 +120,7 @@ public class PermissionQueueProcessor implements Managed, QueueProcessorMonitor 
             validMessages.add(raw);
           } catch (IOException | IllegalArgumentException e) {
             markFailure();
-            if (doProcessing) deadLetter(raw, e);
+            if (doProcessing) deadLetter(raw, null, e);
           }
         }
         if (!doProcessing) break;
@@ -176,7 +176,7 @@ public class PermissionQueueProcessor implements Managed, QueueProcessorMonitor 
         if (attempt == MAX_HANDLING_ATTEMPTS) {
           log.error("There was an error while handling the message. Giving up after "
               + MAX_HANDLING_ATTEMPTS + " attempts.", e);
-          deadLetter(rawMessage, e);
+          deadLetter(rawMessage, event, e);
           return;
         }
         log.warn("There was an error while handling the message. Attempt " + attempt + " of "
@@ -243,8 +243,14 @@ public class PermissionQueueProcessor implements Managed, QueueProcessorMonitor 
     }
   }
 
-  private void deadLetter(String rawMessage, Exception cause) {
+  private void deadLetter(String rawMessage, @Nullable SearchPermissionQueueEvent event, Exception cause) {
     if (permissionQueueService.deadLetter(rawMessage)) {
+      if (event != null) {
+        String reason = cause.getMessage() != null && !cause.getMessage().isBlank()
+            ? cause.getMessage()
+            : cause.getClass().getSimpleName();
+        searchPermissionExecutorService.quarantineOutboxEntry(event, reason);
+      }
       log.error("The message was moved to " + permissionQueueService.getDeadLetterQueueName()
           + ". Search permissions for the affected resources are stale until it is replayed.", cause);
     } else {
