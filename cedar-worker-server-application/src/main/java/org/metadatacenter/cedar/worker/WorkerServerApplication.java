@@ -44,11 +44,15 @@ import org.metadatacenter.worker.HistoricalBackfillJob;
 import org.metadatacenter.worker.LiveAggregatorJob;
 import org.metadatacenter.worker.LogPruneJob;
 import org.metadatacenter.worker.PermissionQueueProcessor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
 
 public class WorkerServerApplication extends CedarMicroserviceApplication<WorkerServerConfiguration> {
+
+  private static final Logger log = LoggerFactory.getLogger(WorkerServerApplication.class);
 
   // Built in initializeWithBootstrap and initializeApp, which Dropwizard runs before runApp reads them.
   private @Nullable CedarHibernateBundle<WorkerServerConfiguration> hibernate;
@@ -114,6 +118,14 @@ public class WorkerServerApplication extends CedarMicroserviceApplication<Worker
     permissionQueueService = new PermissionQueueService(cedarConfig.getCacheConfig().getPersistent());
 
     IndexUtils indexUtils = new IndexUtils(cedarConfig);
+    // Ensure additive V1 mappings exist on the serving index before live permission/move writes run,
+    // even if the worker starts ahead of the resource server during a rolling deployment.
+    try {
+      String searchAlias = cedarConfig.getElasticsearchConfig().getIndexes().getSearchIndex().getName();
+      indexUtils.ensureIndexAndAliasExist(indexUtils.getEsManagementService(), searchAlias);
+    } catch (Exception e) {
+      log.warn("Could not ensure search index mappings during worker startup", e);
+    }
     NodeSearchingService nodeSearchingService = indexUtils.getNodeSearchingService();
     NodeIndexingService nodeIndexingService = indexUtils.getNodeIndexingService();
 
